@@ -1,8 +1,12 @@
 .include "enemy.inc"
 
 .global init_enemy
+.global damage_enemy
+.global enemy_defend
 
 .text
+
+
 
 // Pass enemy struct (x0), floor number (w1) and ID for enemy (x2)
 init_enemy:
@@ -13,20 +17,15 @@ init_enemy:
     mov w1, #80
     mov w3, #80
     mov w4, #20
-    mov w5, #0
 
-    strh w1, [x0, #ENEMY_HEALTH]
-    strh w3, [x0, #ENEMY_MAX_HEALTH]
-    strh w4, [x0, #ENEMY_DAMAGE]
-    strb w5, [x0, #ENEMY_DEFENDING]
-    str x2, [x0, #ENEMY_ID]
-
-    ret
+    b store_stats
 
 floor_one:
     mov w1, #50
     mov w3, #50
     mov w4, #10
+
+store_stats:
     mov w5, #0
 
     strh w1, [x0, #ENEMY_HEALTH]
@@ -38,7 +37,9 @@ floor_one:
     ret
 
 
-// Damage to enemy. 
+
+
+// Damage to Enemy Function 
 // x0 - Enemy struct. w2 - Incoming damage
 damage_enemy:
     ldrh w1, [x0, #ENEMY_HEALTH]
@@ -66,9 +67,12 @@ store_health:
     ret
 
 
+
+
+// Enemy Defending Function
 // Set ENEMY_DEFENDING flag to 1 to indicate enemy is defending (takes 50% less damage from attack)
 enemy_defend:
     mov w1, #1
     strb w1, [x0, #ENEMY_DEFENDING]
     ret
-
+    
