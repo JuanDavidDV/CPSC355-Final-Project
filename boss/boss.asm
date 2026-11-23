@@ -63,6 +63,7 @@ msg_defeat:     .asciz "\n*** DEFEAT. The Dungeon Lord stands over you... GAME O
 // Overwrites: w1  (Uses w1 as a temporary register while storing the initial values.)
 //=====================================
 
+        .global boss_init
 boss_init:
         mov     w1, #BOSS_START_HEALTH
         str     w1, [x0, #BOSS_HEALTH]
@@ -195,6 +196,7 @@ define(bt_old, w24)                     // player health before the hit.
 alloc = -(16 + 3 * 16) & -16            // fp + lr, x19 to x24 (48 bytes) = 64.
 dealloc = -alloc
 
+        .global boss_turn
 boss_turn:
         stp     fp, lr, [sp, alloc]!
         mov     fp, sp
