@@ -20,6 +20,7 @@ enemy_count:    .word 1
 rng_state:      .word 1                //current state of the random generator
 path_diff:      .word 1, 1, 1          //difficulty of path 0, 1, 2 this floor
 
+.balign 16
 path_names:
     .asciz "Left"
     .balign 16
