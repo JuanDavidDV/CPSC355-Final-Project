@@ -176,3 +176,99 @@ tnf_done:
     ldr x19, [fp, 16]
     ldp fp, lr, [sp], dealloc
     ret
+
+//test_play_floor_one
+//play floor 1 with the real map_play_floor then check the results
+alloc = -(16 + 0 * 8) & -16             // frame pointer + link register only
+dealloc = -alloc
+
+test_play_floor_one:
+    stp fp, lr, [sp, alloc]!
+    mov fp, sp
+
+    bl map_init                        //floor 1
+    bl map_play_floor                  //asks for a path, sets chosen_diff and enemy_count
+    bl check_floor_result              //w0 = 1 if correct
+
+    ldp fp, lr, [sp], dealloc
+    ret
+
+//test_play_floor_two
+//move to floor 2, plays it, and then check the results
+alloc = -(16 + 0 * 8) & -16             //frame pointer + link register only
+dealloc = -alloc
+
+test_play_floor_two:
+    stp fp, lr, [sp, alloc]!
+    mov fp, sp
+
+    bl map_init                        //floor 1
+    bl map_next_floor                  //floor 2
+    bl map_play_floor
+    bl check_floor_result              //w0 = 1 if correct
+
+    ldp fp, lr, [sp], dealloc
+    ret
+
+//test_play_all_paths
+//play floor 1 three times. Manual input entry between 1, 2, 3
+define(paths_ok_register, w19)  //stays 1 until a check fails
+define(paths_i_register, w20)   //how many floors we played
+
+test_play_all_paths:
+    stp fp, lr, [sp, alloc]!
+    mov fp, sp
+    stp x19, x20, [fp, 16]
+
+    mov paths_ok_register, #1
+    mov paths_i_register, #0
+
+tpa_loop:
+    cmp paths_i_register, #PATH_CHOICES
+    b.ge tpa_done
+
+    bl map_init                        //floor 1 again
+    bl map_play_floor
+    bl check_floor_result
+    cmp w0, #1
+    b.eq tpa_next
+    mov paths_ok_register, #0                //this floor gave wrong results
+tpa_next:
+    add paths_i_register, paths_i_register, #1
+    b tpa_loop
+
+tpa_done:
+    mov w0, paths_ok_register
+
+    ldp x19, x20, [fp, 16]
+    ldp fp, lr, [sp], dealloc
+    ret
+
+//test_show_boss
+//put the player on floor 3 and call map_show_boss
+alloc = -(16 + 0 * 8) & -16             //frame pointer + link register only
+dealloc = -alloc
+
+test_show_boss:
+    stp fp, lr, [sp, alloc]!
+    mov fp, sp
+
+    ldr x1, =current_floor
+    mov w2, #3
+    str w2, [x1]                        //put the player on floor 3
+
+    bl map_show_boss
+
+    ldr x1, =current_floor
+    ldr w1, [x1]
+    mov w0, #0                          //assume the test fails
+    cmp w1, #3
+    b.ne tsb_done
+    mov w0, #1                          //floor is still 3: pass
+tsb_done:
+    ldp fp, lr, [sp], dealloc
+    ret
+
+//main
+//run every test, report each one, then prints results
+
