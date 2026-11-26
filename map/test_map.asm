@@ -11,7 +11,6 @@
 //m4 map.asm > build/map.s
 //m4 test_map.asm > build/test_map.s
 //gcc -o build/map_test build/map.s build/test_map.s
-//gcc -o build/map_test build/map.s build/test_map.s
 //example use this commands: printf '9\nabc\n0\n2\n3\n1\n2\n3\n' | ./build/map_test
 
 define(fp, x29)     //frame pointer
@@ -23,6 +22,7 @@ define(lr, x30)     //link register
     .balign 4
 
 message_header: .asciz "\nMap Tests\n"
+message_input_note: .asciz "\n(Tests 3 to 5 run the real map code and read your path choices.)\n"
 fmt_pass: .asciz "Pass: %s\n"
 fmt_fail: .asciz "Fail: %s\n"
 fmt_summary: .asciz "\n%d of %d test passed.\n"
