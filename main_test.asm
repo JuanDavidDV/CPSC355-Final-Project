@@ -76,4 +76,42 @@ sbb_store:
     mov w0, #1
     ret 
 
+//report_test 
+//this test prints PASS or FAIL for the tests and updates counters
+define(result_regster, w19)     //1=PASS, 0=FAIL
+define(name_register, w20)      //addresses of the test name
 
+alloc = -(16 + 2 * 8) &-16  //frame pointer and link registerx19 and x20
+dealloc = -alloc
+
+report_test:
+    stp fp, lr, [sp, alloc]!
+    mov fp, sp
+    stp x19, x20, [fp, 16]
+
+    mov result_reg, w0
+    mov name_reg, x1
+
+    ldr x2, =tests_run                  //tests_run = tests_run + 1
+    ldr w3, [x2]
+    add w3, w3, #1
+    str w3, [x2]
+
+    cmp result_reg, #1
+    b.ne rt_fail
+
+    ldr x2, =tests_passed               //tests_passed = tests_passed + 1
+    ldr w3, [x2]
+    add w3, w3, #1
+    str w3, [x2]
+    ldr x0, =fmt_pass
+    b rt_print
+rt_fail:
+    ldr  x0, =fmt_fail
+rt_print:
+    mov x1, name_reg                    //%s = test name
+    bl printf
+
+    ldp x19, x20, [fp, 16]
+    ldp fp, lr, [sp], dealloc
+    ret
