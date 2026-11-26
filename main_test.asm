@@ -204,4 +204,44 @@ tlose_done:
     ldp fp, lr, [sp], dealloc
     ret
 
+//main
+//this function runs the tests one by one and geenrates output execution
+alloc = -(16 + 0 * 8) & -16             // frame pointer + link register only
+dealloc = -alloc
 
+    .global main
+main:
+    stp fp, lr, [sp, alloc]!
+    mov fp, sp
+
+    ldr x0, =msg_header
+    bl printf
+    ldr x0, =msg_input_note
+    bl printf
+
+    bl test_player_wins                // test 1
+    ldr x1, =name_win
+    bl report_test
+
+    bl test_player_loses               // test 2
+    ldr x1, =name_lose
+    bl report_test
+
+    ldr x1, =tests_passed
+    ldr w1, [x1]                        // %d = tests passed
+    ldr x2, =tests_run
+    ldr w2, [x2]                        // %d = tests run
+    ldr x0, =fmt_summary
+    bl printf
+
+    ldr x1, =tests_passed
+    ldr w1, [x1]
+    ldr x2, =tests_run
+    ldr w2, [x2]
+    mov w0, #0                          // exit code 0 if all passed
+    cmp w1, w2
+    b.eq main_done
+    mov w0, #1                          // exit code 1: something failed
+main_done:
+    ldp fp, lr, [sp], dealloc
+    ret
