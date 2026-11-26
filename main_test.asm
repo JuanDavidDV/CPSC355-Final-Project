@@ -116,4 +116,92 @@ rt_print:
     ldp fp, lr, [sp], dealloc
     ret
 
-//test_player_wins_
+//test_player_wins
+//tests every fight resulting in a win
+alloc = -(16 + 0 * 8) & -16             //frame pointer + link register only
+dealloc = -alloc
+
+test_player_wins:
+    stp fp, lr, [sp, alloc]!
+    mov fp, sp
+
+    ldr x1, =combat_calls               //start with all the counters at 0
+    str wzr, [x1]
+    ldr x1, =boss_calls
+    str wzr, [x1]
+    ldr x1, =boss_saw_full_hp
+    str wzr, [x1]
+    ldr x1, =fake_combat_result
+    mov w2, #1
+    str w2, [x1]                        //the player wins every fight
+
+    bl      game_main                       //play the whole game
+
+    mov     w0, #0                          //assume the test fails
+    ldr     x1, =combat_calls
+    ldr     w1, [x1]
+    cmp     w1, #2
+    b.lt    twin_done                       //fewer than 2 fights: a floor was skipped
+
+    ldr     x1, =boss_calls
+    ldr     w1, [x1]
+    cmp     w1, #1
+    b.ne    twin_done                       //the boss was not fought exactly once
+
+    ldr     x1, =boss_saw_full_hp
+    ldr     w1, [x1]
+    cmp     w1, #1
+    b.ne    twin_done                       //the HP was not restored before the boss
+
+    ldr     x1, =current_floor
+    ldr     w1, [x1]
+    cmp     w1, #3
+    b.ne    twin_done                       //the player did not reach the boss floor
+
+    mov     w0, #1                          //all checks passed
+twin_done:
+    ldp     fp, lr, [sp], dealloc
+    ret
+
+//test_player_loses
+//player loses a fight
+alloc = -(16 + 0 * 8) & -16             // frame pointer + link register only
+dealloc = -alloc
+
+test_player_loses:
+    stp fp, lr, [sp, alloc]!
+    mov fp, sp
+
+    ldr x1, =combat_calls               // start with all the counters at 0
+    str wzr, [x1]
+    ldr x1, =boss_calls
+    str wzr, [x1]
+    ldr x1, =boss_saw_full_hp
+    str wzr, [x1]
+    ldr x1, =fake_combat_result
+    str wzr, [x1]                       // the player loses every fight
+
+    bl game_main                       // play the whole game
+
+    mov w0, #0                          // assume the test fails
+    ldr x1, =combat_calls
+    ldr w1, [x1]
+    cmp w1, #1
+    b.ne tlose_done                      // the game did not stop after the lost fight
+
+    ldr x1, =boss_calls
+    ldr w1, [x1]
+    cmp w1, #0
+    b.ne tlose_done                      // the boss was fought after a loss
+
+    ldr x1, =current_floor
+    ldr w1, [x1]
+    cmp w1, #1
+    b.ne tlose_done                      // the player moved past floor 1
+
+    mov w0, #1                          // all checks passed
+tlose_done:
+    ldp fp, lr, [sp], dealloc
+    ret
+
+
