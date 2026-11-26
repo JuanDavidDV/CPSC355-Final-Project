@@ -1,12 +1,28 @@
-//combat_run(x0 = player struct ptr, x1 = enemy struct ptr)
-//w0 = 1 if the player won, 0 if the player lost
+// combat.asm - combat loop, boss fight and upgrades (Sergio)
+//
+// PUBLIC FUNCTIONS
+//   combat_run(x0 = player ptr, x1 = enemy ptr)  -> w0 = 1 player won, 0 player lost
+//       Shows and decrements the global enemy_count (map.asm): the enemies left on
+//       this floor, counting the one being fought. Main loops while enemy_count > 0.
+//   combat_boss_run(x0 = player ptr)             -> w0 = 1 player won, 0 player lost
+//   combat_choose_upgrade(x0 = player ptr)       -> w0 = 1 (weapon) or 2 (armor)
+//
+// HEAL LIMITS
+//   Floors 1 and 2 share ONE pool of MAX_HEALS heals. The counter (heals_left) keeps
+//   its value from one fight to the next. The boss fight has its own 3 potions.
+//   The pool refills by itself for a new game ("Play again" in main): after a defeat,
+//   and whenever combat_run sees the floor number go DOWN (floors only go up inside
+//   one game, so a lower floor means map_init started a new game).
 //
 // ROUTINES FROM OTHER FILES THAT THIS FILE CALLS
 //   player.asm (Dennis):  damage_player(x0 = player, w2 = damage)
 //                         heal_player(x0 = player, w3 = amount)
+//                         increase_damage(x0 = player, w2 = amount)
+//                         increase_max_health(x0 = player, w2 = amount)
 //   enemy.asm  (Olivia):  damage_enemy(x0 = enemy, w2 = damage)   // halves damage if enemy is defending
 //                         enemy_defend(x0 = enemy)
 //   map.asm    (Juan):    rng_range(w0 = n) -> w0 = random 0..n-1
+//                         enemy_count (global word) = enemies left on this floor
 //
 // Health is read straight from the structs with PLAYER_HEALTH / ENEMY_HEALTH
 // (offsets come from player.inc and enemy.inc), so no extra getter routines are needed.
@@ -23,17 +39,25 @@ define(lr, x30)     // link register
 .equ ACTION_HEAL,         3
 .equ HEAL_AMOUNT,         20     // TODO: agree on the final value with the group
 .equ ENEMY_DEFEND_CHANCE, 4      // enemy defends when rng_range(4) == 0 (1 in 4 turns)
+.equ MAX_HEALS,           7      // heals the player has for floors 1 and 2 together
+.equ UPGRADE_DAMAGE,      10     // Stronger weapon: +10 damage
+.equ UPGRADE_MAX_HEALTH,  20     // Tougher armor: +20 max HP
 
     .data
     .balign 4
 player_defending: .word 0        // 1 if the player defended this turn (halves enemy damage)
+heals_left:       .word MAX_HEALS    // heals left for floors 1 and 2 (kept between fights)
+last_floor_seen:  .word 0            // floor of the previous fight, used to spot a new game
 
 msg_start:      .asciz "\n=== COMBAT START ===\n"
 fmt_status:     .asciz "\nPlayer HP: %d/%d | Attack: %d | Enemy HP: %d/%d\n"
 msg_menu:       .asciz "[1] Attack  [2] Defend  [3] Heal\nChoose an action: "
 fmt_int:        .asciz "%d"
 fmt_char:       .asciz "%c"
-msg_invalid:    .asciz "Invalid choice. Please type 1, 2 or 3.\n"
+fmt_status2:    .asciz "Heals left: %d/%d | Enemies left: %d\n"
+msg_invalid:    .asciz "Invalid choice. Please type a number from the list.\n"
+msg_no_heals:   .asciz "You have no heals left! Choose another action.\n"
+fmt_enemies_left: .asciz "Enemies left on this floor: %d\n"
 msg_attack:     .asciz "You attack!\n"
 msg_defend:     .asciz "You brace for the next hit.\n"
 msg_heal:       .asciz "You heal yourself.\n"
@@ -42,9 +66,16 @@ msg_enemy_def:  .asciz "The enemy raises its guard.\n"
 msg_win:        .asciz "\nThe enemy falls. Victory!\n"
 msg_lose:       .asciz "\nYou have fallen... Game over.\n"
 
+// upgrade menu
+msg_upgrade_menu: .ascii "\n=== CHOOSE ONE UPGRADE ===\n"
+                  .ascii "[1] Stronger weapon (+10 DMG)\n"
+                  .asciz "[2] Tougher armor (+20 max HP)\nYour choice: "
+fmt_got_weapon:   .asciz "Your weapon grows stronger! Attack is now %d.\n"
+fmt_got_armor:    .asciz "Your armor is tougher! Max HP is now %d.\n"
+
 // messages for the boss fight (same wording as boss.asm where possible)
 msg_boss_intro:     .asciz "\n=====================================\n  THE DUNGEON LORD blocks your way!\n=====================================\n"
-fmt_boss_status:    .asciz "\nPlayer HP: %d/%d | Attack: %d | Potions: %d | Boss HP: %d/%d\n"
+fmt_boss_status:    .asciz "\nPlayer HP: %d/%d | Attack: %d | Potions: %d/%d | Boss HP: %d/%d\n"
 msg_boss_blocks:    .asciz "The boss is defending, your attack is halved!\n"
 fmt_boss_player_atk: .asciz "You attack for %d damage! Boss HP: %d -> %d\n"
 fmt_boss_player_heal: .asciz "You drink a potion. Potions left: %d\n"
@@ -72,6 +103,18 @@ combat_run:
 
     mov player_reg, x0
     mov enemy_reg, x1
+
+    ldr x1, =current_floor              // a lower floor than last time = a new game started
+    ldr w1, [x1]
+    ldr x2, =last_floor_seen
+    ldr w3, [x2]
+    cmp w1, w3
+    b.ge cr_same_game
+    ldr x4, =heals_left                 // new game: all heals are back
+    mov w5, #MAX_HEALS
+    str w5, [x4]
+cr_same_game:
+    str w1, [x2]                        // remember this floor for the next fight
 
     ldr x0, =msg_start
     bl printf
@@ -101,12 +144,31 @@ combat_loop:
 combat_win:
     ldr x0, =msg_win
     bl printf
+
+    ldr x1, =enemy_count                // one enemy less on this floor (never below 0)
+    ldr w2, [x1]
+    cmp w2, #0
+    b.le cw_show
+    sub w2, w2, #1
+    str w2, [x1]
+cw_show:
+    ldr x0, =fmt_enemies_left
+    mov w1, w2
+    bl printf
+
     mov w0, #1
     b combat_end
 
 combat_lose:
     ldr x0, =msg_lose
     bl printf
+
+    ldr x1, =heals_left                 // the game is over: the next game starts with all heals
+    mov w2, #MAX_HEALS
+    str w2, [x1]
+    ldr x1, =last_floor_seen
+    str wzr, [x1]
+
     mov w0, #0
 
 combat_end:
@@ -131,64 +193,80 @@ display_status:
     ldr x0, =fmt_status
     bl printf
 
+    ldr x1, =heals_left
+    ldr w1, [x1]                        // heals the player still has
+    mov w2, #MAX_HEALS
+    ldr x3, =enemy_count
+    ldr w3, [x3]                        // enemies left on this floor (map.asm)
+    ldr x0, =fmt_status2
+    bl printf
+
     ldp fp, lr, [sp], dealloc
     ret
 
-// prompt_action() -> w0 = 1..3 (asks again until the input is valid)
+// read_choice(x0 = prompt text, w1 = highest valid choice) -> w0 = 1..w1
+// Prints the prompt, reads a number and asks again until it is from 1 to w1.
 
 define(scan_ok_reg, w19)                // value returned by scanf
+define(prompt_reg, x20)                 // prompt text
+define(max_reg, w21)                    // highest valid choice
 
-alloc = -(16 + 8 + 8) & -16             // frame pointer + link register, saved x19, scanf slot
+alloc = -(16 + 3 * 8 + 8) & -16         // fp/lr, x19-x21, scanf slots (number at 40, character at 44)
 dealloc = -alloc
 
-prompt_action:
+read_choice:
     stp fp, lr, [sp, alloc]!
     mov fp, sp
-    str x19, [fp, 16]
+    stp x19, x20, [fp, 16]
+    str x21, [fp, 32]
 
-pa_ask:
-    ldr x0, =msg_menu
+    mov prompt_reg, x0
+    mov max_reg, w1
+
+rc_ask:
+    mov x0, prompt_reg
     bl printf
 
     ldr x0, =fmt_int
-    add x1, fp, #24                     // scanf stores the number here
+    add x1, fp, #40                     // scanf stores the number here
     bl scanf                            // w0 = 1 ok, 0 not a number, -1 end of input
     cmp w0, #0
-    b.lt pa_eof
+    b.lt rc_eof
     mov scan_ok_reg, w0
 
-pa_flush:                               // drop the rest of the input line, one character at a time
+rc_flush:                               // drop the rest of the input line, one character at a time
     ldr x0, =fmt_char
-    add x1, fp, #28                     // scanf stores the character here
+    add x1, fp, #44                     // scanf stores the character here
     bl scanf                            // w0 = 1 if a character was read, otherwise end of input
     cmp w0, #1
-    b.ne pa_flushed                     // end of input: stop flushing
-    ldrb w0, [fp, 28]
+    b.ne rc_flushed                     // end of input: stop flushing
+    ldrb w0, [fp, 44]
     cmp w0, #10                         // newline?
-    b.ne pa_flush
-pa_flushed:
+    b.ne rc_flush
+rc_flushed:
 
     cmp scan_ok_reg, #1
-    b.ne pa_bad                         // the player did not type a number
+    b.ne rc_bad                         // the player did not type a number
 
-    ldr w0, [fp, 24]
-    cmp w0, #ACTION_ATTACK
-    b.lt pa_bad
-    cmp w0, #ACTION_HEAL
-    b.gt pa_bad
-    b pa_done
+    ldr w0, [fp, 40]
+    cmp w0, #1
+    b.lt rc_bad
+    cmp w0, max_reg
+    b.gt rc_bad
+    b rc_done
 
-pa_bad:
+rc_bad:
     ldr x0, =msg_invalid
     bl printf
-    b pa_ask
+    b rc_ask
 
-pa_eof:                                 // no more input at all: quit the game
+rc_eof:                                 // no more input at all: quit the game
     mov w0, #1
     bl exit
 
-pa_done:
-    ldr x19, [fp, 16]
+rc_done:
+    ldr x21, [fp, 32]
+    ldp x19, x20, [fp, 16]
     ldp fp, lr, [sp], dealloc
     ret
 
@@ -208,8 +286,22 @@ player_turn:
     ldr x1, =player_defending           // the defend flag only lasts one turn
     str wzr, [x1]
 
-    bl prompt_action                    // w0 = action
+pt_ask:
+    ldr x0, =msg_menu
+    mov w1, #3
+    bl read_choice                      // w0 = action 1..3
 
+    cmp w0, #ACTION_HEAL
+    b.ne pt_dispatch                    // only healing needs a heal left
+    ldr x1, =heals_left
+    ldr w1, [x1]
+    cmp w1, #0
+    b.gt pt_dispatch
+    ldr x0, =msg_no_heals
+    bl printf
+    b pt_ask
+
+pt_dispatch:
     cmp w0, #ACTION_ATTACK
     b.eq pt_attack
     cmp w0, #ACTION_DEFEND
@@ -235,6 +327,10 @@ pt_defend:
 pt_heal:
     ldr x0, =msg_heal
     bl printf
+    ldr x1, =heals_left                 // use up one of the shared heals
+    ldr w2, [x1]
+    sub w2, w2, #1
+    str w2, [x1]
     mov x0, player_reg
     mov w3, #HEAL_AMOUNT
     bl heal_player
@@ -321,8 +417,9 @@ display_boss_status:
     mov fp, sp
 
     mov w4, w2                          // %d = potions left
-    ldr w5, [x1, #BOSS_HEALTH]          // boss values first, x1 is reused below
-    ldr w6, [x1, #BOSS_MAX_HEALTH]
+    mov w5, #START_POTIONS              // %d = potions at the start (3/3)
+    ldr w6, [x1, #BOSS_HEALTH]          // boss values first, x1 is reused below
+    ldr w7, [x1, #BOSS_MAX_HEALTH]
     ldrh w3, [x0, #PLAYER_DAMAGE]       // player's attack strength
     ldrh w2, [x0, #PLAYER_MAX_HEALTH]
     ldrh w1, [x0, #PLAYER_HEALTH]
@@ -369,7 +466,9 @@ boss_loop:
     bl display_boss_status
 
 boss_ask:
-    bl prompt_action                    // w0 = 1..3
+    ldr x0, =msg_menu
+    mov w1, #3
+    bl read_choice                      // w0 = 1..3
     mov action_reg, w0
     cmp action_reg, #ACTION_HEAL
     b.ne boss_act                       // only healing needs a potion
@@ -456,6 +555,60 @@ boss_lose:
 
 boss_end:
     ldp x21, x22, [fp, 32]
+    ldp x19, x20, [fp, 16]
+    ldp fp, lr, [sp], dealloc
+    ret
+
+
+// ===============================================================
+// UPGRADES
+// ===============================================================
+// combat_choose_upgrade(x0 = player ptr) -> w0 = 1 (weapon) or 2 (armor)
+// Main calls this once after each cleared floor. The player picks one:
+//   [1] Stronger weapon (+10 DMG)   -> increase_damage(player, 10)
+//   [2] Tougher armor   (+20 max HP) -> increase_max_health(player, 20)
+// Both functions are Dennis's (player.asm) and take the amount in w2.
+// Note: Tougher armor raises MAX HP only. Current HP is not changed here.
+
+define(choice_reg, w20)                 // 1 = weapon, 2 = armor
+
+alloc = -(16 + 2 * 8) & -16             // frame pointer + link register, x19 and x20
+dealloc = -alloc
+
+    .global combat_choose_upgrade
+combat_choose_upgrade:
+    stp fp, lr, [sp, alloc]!
+    mov fp, sp
+    stp x19, x20, [fp, 16]
+
+    mov player_reg, x0
+
+    ldr x0, =msg_upgrade_menu
+    mov w1, #2
+    bl read_choice                      // w0 = 1 or 2
+    mov choice_reg, w0
+
+    cmp choice_reg, #1
+    b.ne cu_armor
+
+    mov x0, player_reg                  // Stronger weapon
+    mov w2, #UPGRADE_DAMAGE
+    bl increase_damage
+    ldrh w1, [player_reg, #PLAYER_DAMAGE]
+    ldr x0, =fmt_got_weapon
+    bl printf
+    b cu_done
+
+cu_armor:
+    mov x0, player_reg                  // Tougher armor
+    mov w2, #UPGRADE_MAX_HEALTH
+    bl increase_max_health
+    ldrh w1, [player_reg, #PLAYER_MAX_HEALTH]
+    ldr x0, =fmt_got_armor
+    bl printf
+
+cu_done:
+    mov w0, choice_reg
     ldp x19, x20, [fp, 16]
     ldp fp, lr, [sp], dealloc
     ret
