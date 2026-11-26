@@ -33,4 +33,47 @@ boss_calls: .word 0
 boss_saw_full_hp: .word 0
 fake_combat_result: .word 1 //1 for win, 0 for lose
 
+    .text
+//combat_run 
+//this test counts the fight and decides its result
+    .global combat_run
+combat_run:
+    ldr x2, =combat_calls               //combat_calls = combat_calls + 1
+    ldr w3, [x2]
+    add w3, w3, #1
+    str w3, [x2]
+
+    ldr x2, =fake_combat_result
+    ldr w4, [x2]                        //w4 = 1 (win) or 0 (lose)
+    cmp w4, #1
+    b.ne fcr_done
+
+    mov w3, #1
+    strh w3, [x0, #PLAYER_HEALTH]        //a won fight leaves the player with 1 HP
+fcr_done:
+    mov w0, w4                          //return the result
+    ret
+
+//start_boss_battle test
+//this test simulates when the player fights agains the boss
+    .global start_boss_battle
+start_boss_battle:
+    ldr x2, =boss_calls //boss_calls = boss_calls + 1
+    ldr w3, [x2]
+    add w3, w3, #1
+    str w3, [x2]
+
+    ldrh w3, [x0, #PLAYER_HEALTH]
+    ldrh w4, [x0, #PLAYER_MAX_HEALTH]
+    mov w5, #0      //assumes HP is not full
+    cmp w3, w4
+    b.ne sbb_store
+    mov w5, #1      //HP is full
+
+sbb_store:
+    ldr x2, =boss_saw_full_hp
+    str w5, [x2]
+    mov w0, #1
+    ret 
+
 
