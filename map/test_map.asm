@@ -15,7 +15,7 @@ define(lr, x30)     //link register
     .section .rodata
     .balign 4
 
-messgae_header: .asciz "\nMap Tests\n"
+message_header: .asciz "\nMap Tests\n"
 fmt_pass: .asciz "Pass: %s\n"
 fmt_fail: .asciz "Fail: %s\n"
 fmt_summary: .asciz "\n%d of %d test passed.\n"
@@ -42,7 +42,7 @@ define(name_reg, x20)       //address of the test name
 alloc = -(16 + 2 * 8) & -16
 dealloc = -alloc
 
-report_test
+report_test:
     stp fp, lr, [sp, alloc]!
     mov fp, sp
     stp x19, x20, [fp, 16]
@@ -215,6 +215,9 @@ test_play_floor_two:
 define(paths_ok_register, w19)  //stays 1 until a check fails
 define(paths_i_register, w20)   //how many floors we played
 
+alloc = -(16 + 2 * 8) & -16             //frame pointer + link register, x19 and x20
+dealloc = -alloc
+
 test_play_all_paths:
     stp fp, lr, [sp, alloc]!
     mov fp, sp
@@ -271,4 +274,59 @@ tsb_done:
 
 //main
 //run every test, report each one, then prints results
+alloc = -(16 + 0 * 8) & -16             // frame pointer + link register only
+dealloc = -alloc
 
+    .global main
+main:
+    stp fp, lr, [sp, alloc]!
+    mov fp, sp
+
+    ldr x0, =message_header
+    bl printf
+
+    bl test_map_init                   //test 1
+    ldr x1, =name_map_init
+    bl report_test
+
+    bl test_next_floor                 //test 2
+    ldr x1, =name_next_floor
+    bl report_test
+
+    ldr x0, =message_input_note
+    bl printf
+
+    bl test_play_floor_one             //test 3
+    ldr x1, =name_play_one
+    bl report_test
+
+    bl test_play_floor_two             //test 4
+    ldr x1, =name_play_two
+    bl report_test
+
+    bl test_play_all_paths             //test 5
+    ldr x1, =name_play_all
+    bl report_test
+
+    bl test_show_boss                  //test 6
+    ldr x1, =name_show_boss
+    bl report_test
+
+    ldr x1, =tests_passed
+    ldr w1, [x1]                        //%d = tests passed
+    ldr x2, =tests_run
+    ldr w2, [x2]                        //%d = tests run
+    ldr x0, =fmt_summary
+    bl printf
+
+    ldr x1, =tests_passed
+    ldr w1, [x1]
+    ldr x2, =tests_run
+    ldr w2, [x2]
+    mov w0, #0                          //exit code 0 if all passed
+    cmp w1, w2
+    b.eq main_done
+    mov w0, #1                          //exit code 1: something failed
+main_done:
+    ldp fp, lr, [sp], dealloc
+    ret
