@@ -76,4 +76,33 @@ rt_print:
     ldp fp, lr, [sp], dealloc
     ret
 
+//check_floor_result 
+//this test check the result that map_play_floor leaves in memory. Chosen_diff must be 1, 2, or 3
+define(check_floor_register, w2)    //current floor
+define(check_different_register, w3)    //chosen different
+define(check_count_register, w4)    //enemy count
+define(check_expect_register, w5)       //the enemy count to expect
 
+check_floor_result:
+    ldr x1, =current_floor
+    ldr check_floor_register, [x1]
+    ldr x1, =chosen_diff
+    ldr check_different_register, [x1]
+    ldr x1, =enemy_count
+    ldr check_count_register, [x1]
+
+    mov w0, #0                          //assume the check fails
+    cmp check_different_register, #1
+    b.lt cfr_done                        //difficulty below 1
+    cmp check_different_register, #3
+    b.gt cfr_done                        //difficulty above 3
+
+    add check_expect_register, check_floor_register, check_different_register
+    add check_expect_register, check_expect_register, #1
+    lsr check_expect_register, check_expect_register, #1      // (floor + difficulty + 1) / 2
+    cmp check_count_register, check_expect_register
+    b.ne cfr_done                        //wrong number of enemies
+
+    mov w0, #1
+cfr_done:
+    ret
