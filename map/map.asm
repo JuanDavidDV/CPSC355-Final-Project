@@ -5,7 +5,7 @@ define(lr, x30)     //define link register
 .equ NUM_PATHS, 3    //constant value for number of paths, front, left, straight
 .equ BOSS_FLOOR, 3   
 .equ USE_FIXED_SEED, 0   
-.equ FIXED_SEED, 12345       //randomnier
+.equ FIXED_SEED, 12345       //randomizer
 
     .data
     .balign 4
