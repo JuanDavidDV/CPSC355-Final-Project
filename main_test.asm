@@ -90,7 +90,7 @@ report_test:
     stp x19, x20, [fp, 16]
 
     mov result_reg, w0
-    mov name_reg, x1
+    mov name_register, x1
 
     ldr x2, =tests_run                  //tests_run = tests_run + 1
     ldr w3, [x2]
@@ -109,9 +109,11 @@ report_test:
 rt_fail:
     ldr  x0, =fmt_fail
 rt_print:
-    mov x1, name_reg                    //%s = test name
+    mov x1, name_register                    //%s = test name
     bl printf
 
     ldp x19, x20, [fp, 16]
     ldp fp, lr, [sp], dealloc
     ret
+
+//test_player_wins_
