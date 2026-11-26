@@ -7,7 +7,7 @@
 //6) map_show_boss prints the map and does not change the floor
 //for some of these tests you must enter your input direclty from your keyboard
 
-//to run this test make sure you are inside the map folder, and enter the following commands:
+//to run this test make sure you are inside the map folder, create a folder inside map called build, and enter the following commands:
 //m4 map.asm > build/map.s
 //m4 test_map.asm > build/test_map.s
 //gcc -o build/map_test build/map.s build/test_map.s
