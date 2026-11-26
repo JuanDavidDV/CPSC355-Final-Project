@@ -106,3 +106,73 @@ check_floor_result:
     mov w0, #1
 cfr_done:
     ret
+
+//test_map_init
+//sets the floor to 3 by hand, call map_init and floor must be 1 again
+alloc = -(16 + 0 * 8) & -16             //frame pointer + link register only
+dealloc = -alloc
+
+test_map_init:
+    stp fp, lr, [sp, alloc]!
+    mov fp, sp
+
+    ldr x1, =current_floor
+    mov w2, #3
+    str w2, [x1]                        //pretend we are on floor 3
+
+    bl map_init
+
+    ldr x1, =current_floor
+    ldr w1, [x1]
+    mov w0, #0                          //assume the test fails
+    cmp w1, #1
+    b.ne tmi_done
+    mov w0, #1                          //floor is 1 again: pass
+tmi_done:
+    ldp fp, lr, [sp], dealloc
+    ret
+
+//test_next_floor
+//starts on floor 1. The first map?_next_floor must return 0 and put the player om floor 2. The second must return 1 (boss is next) and put the player on floor 3
+define(next_ok_register, w19)                // stays 1 until a check fails
+
+alloc = -(16 + 1 * 8) & -16             //frame pointer + link register, x19 (24, rounded up to 32)
+dealloc = -alloc
+
+test_next_floor:
+    stp fp, lr, [sp, alloc]!
+    mov fp, sp
+    str x19, [fp, 16]
+
+    mov next_ok_register, #1
+    bl map_init                        //floor 1
+
+    bl map_next_floor                  //floor 1 to floor 2
+    cmp w0, #0
+    b.eq tnf_floor_two
+    mov next_ok_register, #0                 //it said the boss is next too early
+tnf_floor_two:
+    ldr x1, =current_floor
+    ldr w1, [x1]
+    cmp w1, #2
+    b.eq tnf_second_call
+    mov next_ok_register, #0                 // the floor is not 2
+
+tnf_second_call:
+    bl map_next_floor                  // floor 2 to floor 3 (the boss)
+    cmp w0, #1
+    b.eq tnf_floor_three
+    mov next_ok_register, #0                 // it did not flag the boss
+tnf_floor_three:
+    ldr x1, =current_floor
+    ldr w1, [x1]
+    cmp w1, #3
+    b.eq tnf_done
+    mov next_ok_register, #0                 // the floor is not 3
+
+tnf_done:
+    mov w0, next_ok_register
+
+    ldr x19, [fp, 16]
+    ldp fp, lr, [sp], dealloc
+    ret
