@@ -1,16 +1,16 @@
 //to run this test file please create a folder called build in this same location/directory "mkdir build"
 //please run the following commands to execute main_test.asm
 //m4 -Dmain=game_main main.asm > build/game_main.s
-//m4 test_main.asm > build/test_main.s
+//m4 main_test.asm > build/main_test.s
 //m4 map/map.asm > build/map.s
 //m4 player/player.asm > build/player.s
 //m4 enemy/enemy.asm > build/enemy.s
-//gcc -Wa,-Iplayer -Wa,-Ienemy -o build/main_test build/game_main.s build/test_main.s build/map.s build/player.s build/enemy.s
-//printf '1\n2\n0\n1\n0\n' | ./build/main_test
+//gcc -Wa,-Iplayer -Wa,-Ienemy -o build/main_test build/game_main.s build/main_test.s build/map.s build/player.s build/enemy.s
+//printf '9\nabc\n0\n2\n3\n1\n2\n3\n' | ./map/build/map_test
 //in this test we are simulating 2 main tests: Player wins and player loss
 
 define(fp, x29) //frame pointer
-define(lr, x20) //link register
+define(lr, x30) //link register
 
 .include "player.inc"
 
@@ -78,8 +78,8 @@ sbb_store:
 
 //report_test 
 //this test prints PASS or FAIL for the tests and updates counters
-define(result_regster, w19)     //1=PASS, 0=FAIL
-define(name_register, w20)      //addresses of the test name
+define(result_register, w19)     //1=PASS, 0=FAIL
+define(name_register, x20)      //addresses of the test name
 
 alloc = -(16 + 2 * 8) &-16  //frame pointer and link registerx19 and x20
 dealloc = -alloc
@@ -89,7 +89,7 @@ report_test:
     mov fp, sp
     stp x19, x20, [fp, 16]
 
-    mov result_reg, w0
+    mov result_register, w0
     mov name_register, x1
 
     ldr x2, =tests_run                  //tests_run = tests_run + 1
@@ -97,7 +97,7 @@ report_test:
     add w3, w3, #1
     str w3, [x2]
 
-    cmp result_reg, #1
+    cmp result_register, #1
     b.ne rt_fail
 
     ldr x2, =tests_passed               //tests_passed = tests_passed + 1
@@ -214,9 +214,9 @@ main:
     stp fp, lr, [sp, alloc]!
     mov fp, sp
 
-    ldr x0, =msg_header
+    ldr x0, =message_header
     bl printf
-    ldr x0, =msg_input_note
+    ldr x0, =message_input_note
     bl printf
 
     bl test_player_wins                // test 1
@@ -224,7 +224,7 @@ main:
     bl report_test
 
     bl test_player_loses               // test 2
-    ldr x1, =name_lose
+    ldr x1, =name_loss
     bl report_test
 
     ldr x1, =tests_passed
