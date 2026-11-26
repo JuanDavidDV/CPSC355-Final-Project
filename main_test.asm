@@ -12,4 +12,25 @@
 define(fp, x29) //frame pointer
 define(lr, x20) //link register
 
+.include "player.inc"
+
+    .section .rodata
+message_header: .asciz "\nMain Test\n"
+message_input_note: .asciz "\nNote that the game below is played with fake fights. Your input is only used for the paths"
+fmt_pass: .asciz "Pass: %s\n"
+fmt_fail: .asciz "Fail: %s\n"
+fmt_summary: .asciz "\n%d of %d tests passed\n"
+
+name_win: .asciz "player wins, floors are cleared, boss fought once, HP restored"
+name_loss: .asciz "player losses, game ends after the loss fight"
+
+    .data
+    .balign 4
+tests_run: .word 0
+tests_passed: .word 0
+combat_calls: .word 0
+boss_calls: .word 0
+boss_saw_full_hp: .word 0
+fake_combat_result: .word 1 //1 for win, 0 for lose
+
 
