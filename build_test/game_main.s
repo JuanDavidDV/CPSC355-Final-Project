@@ -55,7 +55,7 @@ fmt_hero:       .asciz "\n--- YOUR HERO ---\nHP: %d/%d\nAttack: %d\nHealing poti
 fmt_status:     .asciz "\n--- PLAYER STATUS ---\nHP: %d/%d | Attack: %d | Healing potions left: %d/%d\n"
 fmt_rest:       .asciz "\nFloor %d cleared! You rest, and your HP is restored to full (%d/%d).\n"
 fmt_carry:      .asciz "Healing potions left: %d/%d (potions you did not use carry over to the next floor).\n"
-fmt_boss_heals: .asciz "Your healing potions are now %d/%d. The Dungeon Lord's fight has its own fixed supply of potions, so the ones you saved on floors 1 and 2 do not carry over.\n"
+fmt_boss_heals: .asciz "Your healing potions are now %d/%d. The Dungeon Lord's fight has its own fixed supply of potions, so everyone starts it with the same number: if you had none left you get them back, and any extra you saved on floors 1 and 2 do not carry over.\n"
 msg_again:      .asciz "\nPlay again? (1 = yes, 0 = no): "
 msg_invalid:    .asciz "Invalid choice. Please type 1 or 0.\n"
 msg_thanks:     .asciz "\nThanks for playing!\n"

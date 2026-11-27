@@ -1,14 +1,14 @@
 //to run this test file please create a folder called build in this same location/directory "mkdir build"
 //please run the following commands to execute main_test.asm
 
-//mkdir -p build
-//m4 -Dmain=game_main main.asm > build/game_main.s
-//m4 main_test.asm > build/main_test.s
-//m4 map/map.asm > build/map.s
-//m4 player/player.asm > build/player.s
-//m4 enemy/enemy.asm > build/enemy.s
-//gcc -Wa,-Iplayer -Wa,-Ienemy -o build/main_test build/game_main.s build/main_test.s build/map.s build/player.s build/enemy.s
-//printf '1\n1\n0\n1\n0\n' | ./build/main_test
+//mkdir -p build_test
+//m4 -Dmain=game_main main.asm > build_test/game_main.s
+//m4 main_test.asm > build_test/main_test.s
+//m4 map/map.asm > build_test/map.s
+//m4 player/player.asm > build_test/player.s
+//m4 enemy/enemy.asm > build_test/enemy.s
+//gcc -Wa,-Iplayer -Wa,-Ienemy -o build_test/main_test build_test/game_main.s build_test/main_test.s build_test/map.s build_test/player.s build_test/enemy.s
+//printf '1\n1\n0\n1\n0\n' | ./build_test/main_test
 
 //in this test we are simulating 2 main tests: Player wins and player loss
 
