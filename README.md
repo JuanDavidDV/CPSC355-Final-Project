@@ -24,10 +24,12 @@ gcc -Wa,-Iplayer -Wa,-Ienemy -Wa,-Iboss -o build_main/main build_main/main.s bui
 - Press Ctrl+D at any prompt to quit.
 - When a game ends, type 1 at "Play again?" to start over from floor 1, or 0 to quit.
 
+
 ## How to play
 - On each floor, type 1, 2 or 3 to choose a path (Left, Straight or Right).
 - In every fight, type 1 to Attack, 2 to Defend or 3 to Heal.
 - After each floor your HP is restored. Beat the final boss to win.
+-.....
 
 ## Files
 | File | Contents |
