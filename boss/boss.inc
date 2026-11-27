@@ -12,8 +12,8 @@
 // Values used to balance the boss fight.
 // These can be adjusted to make the battle easier or harder.
 
-.equ BOSS_START_HEALTH, 150  // boss starting and maximum HP.
-.equ BOSS_START_DAMAGE, 15   // normal attack damage. (the special attack does double.)
+.equ BOSS_START_HEALTH, 200  // boss starting and maximum HP.
+.equ BOSS_START_DAMAGE, 20   // normal attack damage. (the special attack does double.)
 .equ BOSS_HEAL_AMOUNT,  30   // HP restored when the boss heals.
 .equ BOSS_START_HEALS,  2    // how many heals the boss has.
 .equ BOSS_SPECIAL_EVERY, 3   // the boss uses its special attack every 3rd turn.

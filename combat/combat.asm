@@ -46,6 +46,7 @@ define(lr, x30)     // link register
     .data
     .balign 4
 player_defending: .word 0        // 1 if the player defended this turn (halves enemy damage)
+    .global heals_left                   // main.asm reads this, so it must be visible to the linker
 heals_left:       .word MAX_HEALS    // heals left for floors 1 and 2 (kept between fights)
 last_floor_seen:  .word 0            // floor of the previous fight, used to spot a new game
 
@@ -54,13 +55,15 @@ fmt_status:     .asciz "\nPlayer HP: %d/%d | Attack: %d | Enemy HP: %d/%d\n"
 msg_menu:       .asciz "[1] Attack  [2] Defend  [3] Heal\nChoose an action: "
 fmt_int:        .asciz "%d"
 fmt_char:       .asciz "%c"
-fmt_status2:    .asciz "Heals left: %d/%d | Enemies left: %d\n"
+fmt_status2:    .asciz "Healing potions left: %d/%d | Enemies left: %d\n"
 msg_invalid:    .asciz "Invalid choice. Please type a number from the list.\n"
-msg_no_heals:   .asciz "You have no heals left! Choose another action.\n"
+msg_no_heals:   .asciz "You have no healing potions left! Choose another action.\n"
 fmt_enemies_left: .asciz "Enemies left on this floor: %d\n"
 msg_attack:     .asciz "You attack!\n"
+msg_enemy_guard: .asciz "The enemy is guarding, so your attack is halved!\n"
+fmt_player_hit:  .asciz "You hit the enemy for %d damage.\n"
 msg_defend:     .asciz "You brace for the next hit.\n"
-msg_heal:       .asciz "You heal yourself.\n"
+msg_heal:       .asciz "You drink a healing potion.\n"
 fmt_enemy_hit:  .asciz "The enemy hits you for %d damage!\n"
 msg_enemy_def:  .asciz "The enemy raises its guard.\n"
 msg_win:        .asciz "\nThe enemy falls. Victory!\n"
@@ -272,13 +275,16 @@ rc_done:
 
 // player_turn(x0 = player ptr, x1 = enemy ptr)
 
-alloc = -(16 + 2 * 8) & -16             // frame pointer + link register, x19 and x20
+define(hp_before_reg, w21)              // enemy HP before the player's attack
+
+alloc = -(16 + 3 * 8) & -16             // frame pointer + link register, x19 to x21 (40, rounded up to 48)
 dealloc = -alloc
 
 player_turn:
     stp fp, lr, [sp, alloc]!
     mov fp, sp
     stp x19, x20, [fp, 16]
+    str x21, [fp, 32]
 
     mov player_reg, x0
     mov enemy_reg, x1
@@ -311,9 +317,20 @@ pt_dispatch:
 pt_attack:
     ldr x0, =msg_attack
     bl printf
+    ldrb w1, [enemy_reg, #ENEMY_DEFENDING]  // 1 if the enemy raised its guard last turn
+    cmp w1, #0
+    b.eq pt_hit
+    ldr x0, =msg_enemy_guard            // tell the player that the attack will be halved
+    bl printf
+pt_hit:
+    ldrh hp_before_reg, [enemy_reg, #ENEMY_HEALTH]  // enemy HP before the hit
     mov x0, enemy_reg
     ldrh w2, [player_reg, #PLAYER_DAMAGE]
     bl damage_enemy                     // enemy.asm applies defense and updates its own HP
+    ldrh w2, [enemy_reg, #ENEMY_HEALTH] // enemy HP after the hit
+    sub w1, hp_before_reg, w2           // damage that was really dealt
+    ldr x0, =fmt_player_hit
+    bl printf
     b pt_done
 
 pt_defend:
@@ -336,6 +353,7 @@ pt_heal:
     bl heal_player
 
 pt_done:
+    ldr x21, [fp, 32]
     ldp x19, x20, [fp, 16]
     ldp fp, lr, [sp], dealloc
     ret

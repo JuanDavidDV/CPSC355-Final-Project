@@ -4,18 +4,18 @@ A turn-based dungeon game written in ARMv8/AArch64 assembly.
 Pick a path on each floor, fight the enemies, then face the final boss.
 
 ## How to build and run 1
-Use the ARM64 Linux environment from the course (csa2). From the project folder:
 //copy the below command 
-m4 main.asm > main.s
-m4 map/map.asm > map.s
-m4 player/player.asm > player.s
-m4 enemy/enemy.asm > enemy.s
-m4 combat/combat.asm > combat.s
-m4 boss/boss.asm > boss.s
-gcc -Wa,-Iplayer -Wa,-Ienemy -Wa,-Iboss main.s map.s player.s enemy.s combat.s boss.s -o main
-./main
 
-Requires `m4` and `gcc`. The `build` folder is created by the script.
+mkdir -p build_main
+m4 main.asm > build_main/main.s
+m4 map/map.asm > build_main/map.s
+m4 player/player.asm > build_main/player.s
+m4 enemy/enemy.asm > build_main/enemy.s
+m4 combat/combat.asm > build_main/combat.s
+m4 boss/boss.asm > build_main/boss.s
+gcc -Wa,-Iplayer -Wa,-Ienemy -Wa,-Iboss -o build_main/main build_main/main.s build_main/map.s build_main/player.s build_main/enemy.s build_main/combat.s build_main/boss.s
+./build_main/main
+
 
 ## Stopping and restarting
 -Press  Ctrl+Z at any time to Pause the game.

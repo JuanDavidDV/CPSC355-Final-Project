@@ -1,12 +1,15 @@
 //to run this test file please create a folder called build in this same location/directory "mkdir build"
 //please run the following commands to execute main_test.asm
+
+//mkdir -p build
 //m4 -Dmain=game_main main.asm > build/game_main.s
 //m4 main_test.asm > build/main_test.s
 //m4 map/map.asm > build/map.s
 //m4 player/player.asm > build/player.s
 //m4 enemy/enemy.asm > build/enemy.s
 //gcc -Wa,-Iplayer -Wa,-Ienemy -o build/main_test build/game_main.s build/main_test.s build/map.s build/player.s build/enemy.s
-//printf '9\nabc\n0\n2\n3\n1\n2\n3\n' | ./map/build/map_test
+//printf '1\n1\n0\n1\n0\n' | ./build/main_test
+
 //in this test we are simulating 2 main tests: Player wins and player loss
 
 define(fp, x29) //frame pointer
@@ -33,6 +36,9 @@ boss_calls: .word 0
 boss_saw_full_hp: .word 0
 fake_combat_result: .word 1 //1 for win, 0 for lose
 
+    .global heals_left          //main.asm reads this, it normally lives in combat.asm
+heals_left: .word 7
+
     .text
 //combat_run 
 //this test counts the fight and decides its result
@@ -54,10 +60,17 @@ fcr_done:
     mov w0, w4                          //return the result
     ret
 
-//start_boss_battle test
-//this test simulates when the player fights agains the boss
-    .global start_boss_battle
-start_boss_battle:
+//combat_choose_upgrade test
+//main.asm calls this after each cleared floor. The fake does nothing and returns 1 which is weapon
+    .global combat_choose_upgrade
+combat_choose_upgrade:
+    mov w0, #1
+    ret
+
+//combat_boss_run test
+//this test simulates when the player fights against the boss
+    .global combat_boss_run
+combat_boss_run:
     ldr x2, =boss_calls //boss_calls = boss_calls + 1
     ldr w3, [x2]
     add w3, w3, #1
