@@ -3,7 +3,7 @@
 
 //mkdir -p build_test
 //m4 -Dmain=game_main main.asm > build_test/game_main.s
-//m4 main_test.asm > build_test/main_test.s
+//m4 tests/main_test.asm > build_test/main_test.s
 //m4 map/map.asm > build_test/map.s
 //m4 player/player.asm > build_test/player.s
 //m4 enemy/enemy.asm > build_test/enemy.s

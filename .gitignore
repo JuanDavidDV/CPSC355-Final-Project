@@ -1,0 +1,8 @@
+# Generated build directories
+build/
+build_main/
+build_test/
+
+# Generated assembly and object files
+*.s
+*.o
