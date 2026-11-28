@@ -11,18 +11,6 @@
 // The three builds are the players you can have after 2 upgrades:
 //   Weapon x2 = 45 attack, 100 HP    Mixed = 35 attack, 120 HP    Armor x2 = 25 attack, 140 HP
 //  set rounds to 1 to test a single fight
-//
-//for runing the test.
-// Build:
-//   cd boss
-//mkdir -p build
-//m4 ../map/map.asm > build/map.s
-//m4 ../player/player.asm > build/player.s
-//m4 boss.asm > build/boss.s
-//m4 test_boss.asm > build/test_boss.s
-//gcc -Wa,-I../player -Wa,-I. -o build/boss_test build/map.s build/player.s build/boss.s build/test_boss.s
-//./build/boss_test
-
 
 define(fp, x29)                       // frame pointer
 define(lr, x30)                       // link register

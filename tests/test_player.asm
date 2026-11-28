@@ -1,15 +1,3 @@
-//1. Run m4 on both files to expand the .include macros into .s files
-// m4 player/player.asm > build_test/player.s
-// m4 tests/test_player.asm > build_test/test_player.s
-// gcc -Wa,-Iplayer build_test/player.s build_test/test_player.s -o build_test/test_player
-// ./build_test/test_player
-
-//2. Compile the generated .s files together with gcc
-//gcc test.s player.s -o game
-
-//# 3. Run program
-//./game
-
 .global main
 .extern printf
 .extern init_player

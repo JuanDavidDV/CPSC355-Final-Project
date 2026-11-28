@@ -1,9 +1,3 @@
-// To compile & run:
-// m4 enemy/enemy.asm > build_test/enemy.s
-// m4 tests/test_enemy.asm > build_test/test_enemy.s
-// gcc -Wa,-Ienemy build_test/enemy.s build_test/test_enemy.s -o build_test/test_enemy
-// ./build_test/test_enemy
-
 // Tests:
 // 1) init_enemy initializes a Floor 1 enemy with 50 health and 10 damage
 // 2) damage_enemy reduces enemy health by the specified damage amount

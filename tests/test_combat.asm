@@ -1,5 +1,3 @@
-// test_combat.asm - tests for combat.asm
-//
 // Tests (they run in this order, the order matters because of the keyboard input):
 //  1) combat_choose_upgrade, option 1: weapon +10 attack, returns 1
 //  2) combat_choose_upgrade, option 2: armor +20 max HP, returns 2, current HP unchanged
@@ -27,19 +25,7 @@
 //   test 10     : (2 1) six times
 //   tests 11-12 : 1 | 3 1
 //   tests 13-14 : many lines with 2
-//
-// Build (from inside the combat folder):
-//   mkdir -p build
-//   m4 ../map/map.asm > build/map.s
-//   m4 ../player/player.asm > build/player.s
-//   m4 ../enemy/enemy.asm > build/enemy.s
-//   m4 ../boss/boss.asm > build/boss.s
-//   m4 combat.asm > build/combat.s
-//   m4 test_combat.asm > build/test_combat.s
-//   gcc -Wa,-I../player -Wa,-I../enemy -Wa,-I../boss -Wa,-I. -o build/combat_test build/map.s build/player.s build/enemy.s build/boss.s build/combat.s build/test_combat.s
-//
-// Run (all the input is sent automatically):
-//   { printf '1\n2\n9\nabc\n0\n2\n1\n1\n3\n1\n1\n3\n1\n1\n1\n'; printf '2\n1\n%.0s' 1 2 3 4 5 6; printf '1\n3\n1\n'; yes 2 | head -200; } | ./build/combat_test
+
 
 define(fp, x29)     // frame pointer
 define(lr, x30)     // link register

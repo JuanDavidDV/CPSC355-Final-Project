@@ -7,11 +7,6 @@
 //6) map_show_boss prints the map and does not change the floor
 //for some of these tests you must enter your input direclty from your keyboard
 
-//m4 map/map.asm > build_test/map.s
-//m4 tests/test_map.asm > build_test/test_map.s
-//gcc -o build_test/map_test build_test/map.s build_test/test_map.s
-//example use this commands: printf '9\nabc\n0\n2\n3\n1\n2\n3\n' | ./build_test/map_test
-
 define(fp, x29)     //frame pointer
 define(lr, x30)     //link register
 
