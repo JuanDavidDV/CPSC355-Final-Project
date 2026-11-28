@@ -1,27 +1,25 @@
-// boss.asm - APP -Final boss battle in Dungeon Battle (AArch64).
+// Final boss battle in Dungeon Battle (AArch64).
 //
 // Public function:
-//   start_boss_battle
-//      Input : x0 points to the player struct (In player.inc).
-//      Return: w0 = 1 if the player wins, 0 if the player is defeated.
+//  start_boss_battle
+//     Input : x0 points to the player struct In player.inc.
+//     Return: w0 = 1 if the player wins, 0 if the player is defeated.
 //
-// The fight is turn based. The battle runs one turn at a time.
+// The fight is turn based. 
 // During each round:
-//   1. Player chooses to ATTACK, DEFEND or HEAL.
-//   2. If the boss is still alive, it takes its turn and boss acts:
-//        - every 3rd turn: DRAGON FIRE special attack (a special attack that deals double damage
-//          and cannot be blocked also ignores the player's defense [armorer if added to the game]).
-//        - Otherwise the boss randomly attacks, defends, or heal (heal only if hurt and heals remain).
-//   3.  The current status is showed and the fight continues until either the player or the boss reaches 0 HP.
-//
-// Uses from other files: This file also uses functions from other modules, including 
-// damage_player() and heal_player() from player.asm, and rng_range() from map.asm.
+//  1. Player chooses to ATTACK or DEFEND or HEAL.
+//  2. If the boss is still alive it takes its turn and boss acts:
+//        every 3rd turn: DRAGON FIRE a special attack that deals double damage
+//          and cannot be blocked also ignores the player's defense.
+//        -the boss randomly attacks or defends or heal only if hurt and heals remain.
+//  3.  The current status is showed and the fight continues until either the player or the boss reaches 0 HP.
 
-define(fp, x29)                         // frame pointer (Keeps track of the current stack frame).
-define(lr, x30)                         // link register (Stores the return address when calling functions).
 
-.include "player.inc"                    // Contains the player struct layout.
-.include "boss.inc"                     // Contains boss stats, struct offsets and balance values.
+define(fp, x29)                         // tracks the current stack frame
+define(lr, x30)                         // saves where to return after a function call
+
+.include "player.inc"                    // player struct offsets
+.include "boss.inc"                     // boss stats, offsets, and constants
 
 .extern printf
 .extern scanf
@@ -32,7 +30,7 @@ define(lr, x30)                         // link register (Stores the return addr
 .extern rng_range
 
         .section .rodata
-msg_intro:      .asciz "\n=====================================\n  THE DUNGEON LORD blocks your way!\n=====================================\n"
+msg_intro:      .asciz "\n===================n  THE DUNGEON LORD blocks your way!\n===================\n"
 fmt_status:     .asciz "\n--- STATUS ---\nPlayer HP: %d/%d   Attack: %d\nBoss HP:   %d/%d\n"
 msg_menu:       .asciz "\n[1] ATTACK\n[2] DEFEND\n[3] HEAL\n"
 fmt_prompt:     .asciz "Choose your action (1-3): "
@@ -58,9 +56,10 @@ msg_defeat:     .asciz "\n*** DEFEAT. The Dungeon Lord stands over you... GAME O
 
 //=====================================
 // boss_init
-// Purpose : Set up the boss with its starting stats before the fight begins.
-// Inputs  : x0 = pointer to the boss struct       Outputs: none
-// Overwrites: w1  (Uses w1 as a temporary register while storing the initial values.)
+// Purpose: Initialize boss starting stats
+// Inputs:  x0 = boss struct pointer
+// Outputs: none
+// Clobbers: w1
 //=====================================
 
         .global boss_init
@@ -78,25 +77,26 @@ boss_init:
 
 //=====================================
 // show_status
-// Purpose : print the current health and stats for both the player and the boss.
-// Inputs  : x0 = player pointer    x1 = boss pointer     Outputs: none
-// Overwrites: x0 - x6  (Uses registers x0 through x6 while preparing the values for printf.)
+// Prints current health and stats for player and boss
+// In:  x0 = player pointer, x1 = boss pointer
+// Out: none
+// Modifies: x0-x6 (printf args)
 //=====================================
 
-alloc = -(16 + 0 * 8) & -16            // to save frame pointer + link register only.
+alloc = -(16 + 0 * 8) & -16           // save frame pointer and link register
 dealloc = -alloc
 
 show_status:
         stp     fp, lr, [sp, alloc]!
         mov     fp, sp
 
-        ldr     w5, [x1, #BOSS_HEALTH]          // Load boss stats first, x1 is reused below.
+        ldr     w5, [x1, #BOSS_HEALTH]          // load boss stats (reusing x1 later)
         ldr     w6, [x1, #BOSS_MAX_HEALTH]
         ldrh    w1, [x0, #PLAYER_HEALTH]
         ldrh    w2, [x0, #PLAYER_MAX_HEALTH]
         ldrh    w3, [x0, #PLAYER_DAMAGE]
-        mov     w4, w5                          // %d = boss health. (Pass boss HP to printf).
-        mov     w5, w6                          // %d = boss max health (Pass boss max HP to printf).
+        mov     w4, w5                          // %d = boss health
+        mov     w5, w6                          // boss max HP for %d
         ldr     x0, =fmt_status
         bl      printf
 
@@ -105,8 +105,8 @@ show_status:
 
 //=====================================
 // flush_boss_line
-// Purpose : Clear any leftover characters from the input buffer until a newline is found.
-// =====================================
+// Purpose: Discard remaining input up to newline
+//=====================================
 
 alloc = -(16 + 0 * 8) & -16
 dealloc = -alloc
@@ -115,8 +115,8 @@ flush_boss_line:
         stp     fp, lr, [sp, alloc]!
         mov     fp, sp
 fbl_loop:
-        bl      getchar                      // w0 = next character, -1 at end of input (Read one character at a time.)
-        cmp     w0, #10                      // Stop when we reach a newline.
+        bl      getchar                      // read next char (returns -1 on EOF)
+        cmp     w0, #10                      // check for newline 
         b.eq    fbl_done
         cmp     w0, #-1                      // stop if end of input is reached.
         b.ne    fbl_loop
@@ -126,13 +126,14 @@ fbl_done:
 
 //=====================================
 // get_player_action
-// Purpose : show the menu, read a valid choice and the action menu, keep asking until the player enters a valid choice.
-// Inputs  : none           Outputs: w0 = 1 (attack), 2 (defend) or 3 (heal)
+// Purpose: show the menu, read a valid choice and the action menu, keep asking until the player enters a valid choice
+// Inputs:  none
+// Outputs: w0 = 1 (attack), 2 (defend), or 3 (heal)
 //=====================================
 
-define(scan_ok_reg, w19)                // Stores scanf's and value returned by scanf.
+define(scan_ok_reg, w19)                // holds scanf return value
 
-alloc = -(16 + 8 + 8) & -16             // Space for fp/lr, saved x19, and one local.
+alloc = -(16 + 8 + 8) & -16             
 dealloc = -alloc
 
 get_player_action:
@@ -148,16 +149,16 @@ gpa_ask:
 
         ldr     x0, =fmt_int
         add     x1, fp, #24                     // Store the player's input in this.
-        bl      scanf                           // w0 = 1 if a number was read, 0 if not, -1 at end.
+        bl      scanf                           
         cmp     w0, #0
         b.lt    gpa_eof                         // Exit the game if there is no more input.
         mov     scan_ok_reg, w0
         bl      flush_boss_line
 
         cmp     scan_ok_reg, #1
-        b.ne    gpa_bad                         // The input was not a valid number.
+        b.ne    gpa_bad                         // input wasn't a valid integer
 
-        ldr     w0, [fp, 24]                    // w0 = number typed and Load the player's choice.
+        ldr     w0, [fp, 24]                   // load player's choice
         cmp     w0, #1
         b.lt    gpa_bad
         cmp     w0, #3
@@ -178,13 +179,13 @@ gpa_done:
         ldp     fp, lr, [sp], dealloc
         ret
 
-// =====================================
+//=====================================
 // boss_turn
-// Purpose : Handles the boss's turn and performs its chosen action.
-// Inputs  : x0 = boss pointer, x1 = player pointer
-//           w2 = 1 if the player is defending this round, else 0
-// Outputs : none (Updates the boss and player data based on the action taken.)
-// =====================================
+// Purpose: Handles the boss's turn and performs its chosen action.
+// Inputs:  x0 = boss struct pointer, x1 = player struct pointer
+//          w2 = 1 if player is defending 0 otherwise
+// Outputs: none 
+//=====================================
 
 define(bt_boss, x19)                    // boss pointer.
 define(bt_player, x20)                  // player pointer.
@@ -193,7 +194,7 @@ define(bt_dmg, w22)                     // damage this turn.
 define(bt_special, w23)                 // 1 if this turn is the special attack.
 define(bt_old, w24)                     // player health before the hit.
 
-alloc = -(16 + 3 * 16) & -16            // fp + lr, x19 to x24 (48 bytes) = 64.
+alloc = -(16 + 3 * 16) & -16            
 dealloc = -alloc
 
         .global boss_turn
@@ -213,9 +214,9 @@ boss_turn:
         add     w1, w1, #1
         str     w1, [bt_boss, #BOSS_TURN]
 
-        mov     w2, #BOSS_SPECIAL_EVERY         // special attack when turn mod 3 == 0. (Check if it's time for that.)
+        mov     w2, #BOSS_SPECIAL_EVERY         // check if turn % 3 == 0 for special attack
         udiv    w3, w1, w2
-        msub    w3, w3, w2, w1                  // w3 = turn mod 3. (Get the remainder of turn /3.)
+        msub    w3, w3, w2, w1                  // w3 = turn % 3
         cmp     w3, #0
         b.ne    bt_random
         mov     bt_special, #1
@@ -223,12 +224,12 @@ boss_turn:
 
 bt_random:
         mov     w0, #4
-        bl      rng_range                       // w0 = 0..3. (Pick a random action (0-3).)
+        bl      rng_range                       // pick random action (0-3)
         cmp     w0, #2
         b.lt    bt_attack                       // 0 or 1: attack.
         b.eq    bt_defend                       // 2: defend.
 
-        // 3: try to heal (only if hurt and heals remain), else attack instead:
+        // 3: heal if injured and heals remain, otherwise fall back to attack:
 
         ldr     w1, [bt_boss, #BOSS_HEALS_LEFT]
         cmp     w1, #0
@@ -243,7 +244,7 @@ bt_random:
         add     w4, w2, #BOSS_HEAL_AMOUNT
         cmp     w4, w3
         b.le    bt_heal_store
-        mov     w4, w3                          // Do not heal past the maximum HP.
+        mov     w4, w3                          // Do not heal get the maximum HP.
 bt_heal_store:
         str     w4, [bt_boss, #BOSS_HEALTH]
         mov     w1, w2                          // Boss HP before healing.
@@ -263,7 +264,7 @@ bt_attack:
         ldr     bt_dmg, [bt_boss, #BOSS_DAMAGE]
         cmp     bt_special, #1
         b.ne    bt_normal
-        lsl     bt_dmg, bt_dmg, #1              // special move: double damage and defend is ignored.
+        lsl     bt_dmg, bt_dmg, #1              // special move: double damage and defend of the playeris ignored.
         b       bt_apply
 bt_normal:
         cmp     bt_pdef, #0
@@ -295,25 +296,23 @@ bt_done:
         ldp     fp, lr, [sp], dealloc
         ret
 
-// =====================================
+//=====================================
 // start_boss_battle
-// Purpose : run the whole boss fight and Controls the entire boss battle from start to finish.
-// Inputs  : x0 = pointer to the player struct
-// Outputs : w0 = Returns 1 if the player wins the fight, otherwise returns 0.
-// Stack space is used to store the boss data, remaining heals and whether the player is defending this turn.
-// Locals (stack): boss struct at fp+48, heals left at fp+72, player defending at fp+76.
-// ======================================
+// Purpose: Run the boss battle loop until player or boss is defeated
+// Inputs:  x0 = player struct pointer
+// Outputs: w0 = 1 if player wins, 0 if defeated
+// Locals:  [fp, #48] = boss struct, [fp, #72] = player heals left, [fp, #76] = defending flag
+//=====================================
 
-define(sb_player, x19)                  // player pointer (Keeps track of the player struct.)
-define(sb_boss, x20)                    // boss pointer (Points to the boss data stored on the stack.)
-define(sb_action, w21)                  // action the player chose.
-define(sb_dmg, w22)                     // Used for damage values and combat messages printout.
-
-.equ SB_BOSS_OFF,    48                 // Location of the boss struct in the stack (24 bytes).
+define(sb_player, x19)                  // player pointer 
+define(sb_boss, x20)                    // boss pointer 
+define(sb_action, w21)                  // action the player chose
+define(sb_dmg, w22)                     // Used for damage values and combat messages printout
+.equ SB_BOSS_OFF,    48                 // Location of the boss struct in the stack 
 .equ SB_POTIONS_OFF, 72                 // Stores the player's remaining heals.
 .equ SB_PDEF_OFF,    76                 // 1 if the player is defending
 
-alloc = -(16 + 2 * 16 + BOSS_SIZE + 8) & -16     // fp + lr, x19 to x22, boss struct, 2 locals = 80 (Reserve space for saved registers.)
+alloc = -(16 + 2 * 16 + BOSS_SIZE + 8) & -16     
 dealloc = -alloc                                 
 
         .global start_boss_battle
@@ -344,7 +343,7 @@ sb_ask:
         bl      get_player_action
         mov     sb_action, w0
         cmp     sb_action, #3
-        b.ne    sb_act                          // only the healing  needs a check.
+        b.ne    sb_act                          
         ldr     w1, [fp, #SB_POTIONS_OFF]
         cmp     w1, #0
         b.gt    sb_act
@@ -353,17 +352,17 @@ sb_ask:
         b       sb_ask
 
 sb_act:
-        str     wzr, [fp, #SB_PDEF_OFF]         // Defend only stays active for one round.
+        str     wzr, [fp, #SB_PDEF_OFF]         // reset defend  each round
         cmp     sb_action, #1
         b.eq    sb_attack
         cmp     sb_action, #2
         b.eq    sb_defend
 
         // HEAL
-        ldrh    sb_dmg, [sb_player, #PLAYER_HEALTH]     // Player HP before healing.
+        ldrh    sb_dmg, [sb_player, #PLAYER_HEALTH]        // Player HP before healing.
         mov     x0, sb_player
         mov     w3, #PLAYER_HEAL_AMOUNT
-        bl      heal_player                             // Heal the player without exceeding.
+        bl      heal_player                             // Heal the player 
         ldrh    w3, [sb_player, #PLAYER_HEALTH]         // Player HP after healing
         ldr     w4, [fp, #SB_POTIONS_OFF]
         sub     w4, w4, #1
@@ -389,7 +388,7 @@ sb_attack:
         b.eq    sb_hit
         ldr     x0, =msg_boss_blocks
         bl      printf
-        lsr     sb_dmg, sb_dmg, #1              // Reduce damage because the boss is defending.
+        lsr     sb_dmg, sb_dmg, #1              // halve damage while boss is defending
 sb_hit:
         ldr     w2, [sb_boss, #BOSS_HEALTH]     // Boss HP before taking damage.
         sub     w3, w2, sb_dmg
@@ -398,7 +397,7 @@ sb_hit:
         mov     w3, #0                          // Prevent boss HP from going below.(never below 0.)
 sb_hit_store:
         str     w3, [sb_boss, #BOSS_HEALTH]
-        str     wzr, [sb_boss, #BOSS_DEFENDING]      // Boss loses its defend status after blocking one attack.
+        str     wzr, [sb_boss, #BOSS_DEFENDING]      // Boss loses  defend  after blocking one attack.
         mov     w1, sb_dmg
         ldr     x0, =fmt_player_atk
         bl      printf
@@ -406,7 +405,7 @@ sb_hit_store:
 sb_after_player:
         ldr     w1, [sb_boss, #BOSS_HEALTH]
         cmp     w1, #0
-        b.le    sb_win                     // boss is dead, no turn.(Skip the boss turn if the boss has been defeated.)
+        b.le    sb_win                     // boss is dead so skip its turn
 
         mov     x0, sb_boss
         mov     x1, sb_player
